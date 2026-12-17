@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <title>Dünya Küresi</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+        }
+        #kamera {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit:cover;
+        }
+        #kure {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+    </style>
+</head>
+<body>
+    <img id="kamera">
+    <div id="kure"></div>
+    <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46"></script>
+    <script>
+        const kameraImg = document.getElementById("kamera");
+        let oncekiUrl = null;
+
+        const HASSASIYET = 150;
+        const SURTUNME = 0.92;
+        const ZOOM_HASSASIYET = 3.5;
+        const MIN_ALTITUDE = 0.25;
+        const MAX_ALTITUDE = 4.5;
+        let hizX = 0, hizY = 0;
+        let savurmaID = null;
+
+        const soket = new WebSocket("ws://localhost:8765")
+        const url = "https://cdn.jsdelivr.net/npm/three-globe@2.45/example/img/"
+        const kutu = document.getElementById("kure")
+        const kure = new Globe(kutu)
+        kure
+        .globeImageUrl(url + "earth-blue-marble.jpg")
+        .bumpImageUrl(url + "earth-topology.png")
+        .backgroundColor("rgba(0, 0, 0, 0)")
+        .showAtmosphere(true)
+        
+        kure.controls().autoRotate = true;
+        kure.controls().autoRotateSpeed = 0.5;
+        kure.pointOfView({lat:39, lng:35, altitude: 2.5}, 2000);
+        kure.onZoom(({lat, lng, altitude}) => {console.log("Altitude:",altitude.toFixed(2));});
+
+        function dondur(dx, dy) {
+            const pov = kure.pointOfView();
+            const derece = HASSASIYET * pov.altitude;
+            const yeniLng = pov.lng - dx * derece;
+            const yeniLat = pov.lat + dy * derece;
+
+            kure.pointOfView({
+                lat: Math.max(-85, Math.min(85, yeniLat)),
+                lng: ((yeniLng + 540) % 360) - 180
+            }, 0);
+        }
+
+        function zoomYap(delta) {
+            kure.controls().autoRotate = false;
+            const pov = kure.pointOfView();
+            const yeniAltitude = pov.altitude - delta * ZOOM_HASSASIYET * pov.altitude;
+
+            kure.pointOfView({
+                altitude: Math.max(MIN_ALTITUDE, Math.min(MAX_ALTITUDE, yeniAltitude))
+            }, 0);
+        }
+
+        function savur() {
+            hizX *= SURTUNME;
+            hizY *= SURTUNME;
+            if (Math.abs(hizX) < 0.0005 && Math.abs(hizY) < 0.0005) {
+                savurmaID = null;
+                return;
+            }
+            dondur(hizX, hizY);
+            savurmaID = requestAnimationFrame(savur);
+        }
+
+
+        soket.onopen = () => {
+            console.log("Bağlandı.");
+        };
+
+        soket.onmessage = (olay) => {
+            if (typeof olay.data === "string") {
+                const veri = JSON.parse(olay.data);
+                if (veri.tur === "bakis") {
+                    kure.controls().autoRotate = false;
+                    kure.pointOfView({lat: veri.lat, lng:veri.lng, altitude:veri.altitude},1500);
+                    console.log("Şehir: ", veri.ad);
+                }
+                else if (veri.tur === "dondur") {
+                    console.log("dx: ", veri.dx.toFixed(4), "dy: ", veri.dy.toFixed(4), "lat: ", kure.pointOfView().lat.toFixed(1))
+                    if (savurmaID !== null) {
+                        cancelAnimationFrame(savurmaID);
+                        savurmaID = null;
+                    }
+                    dondur(veri.dx, veri.dy);
+                    kure.controls().autoRotate = false;
+                    hizX = 0.5 * (veri.dx/3) + 0.5 * hizX;
+                    hizY = 0.5 * (veri.dy/3) + 0.5 * hizY;
+                }
+                else if (veri.tur === "birak") {
+                    console.log("Döndürme bırakıldı.");
+                    savurmaID = requestAnimationFrame(savur)
+                }
+                else if (veri.tur === "zoom") {
+                    if (savurmaID !== null) {
+                        cancelAnimationFrame(savurmaID);
+                        savurmaID = null;
+                    }
+                    zoomYap(veri.delta);
+                }
+            }
+            else {
+                const yeniUrl = URL.createObjectURL(olay.data);
+                kameraImg.src = yeniUrl;
+                if (oncekiUrl) URL.revokeObjectURL(oncekiUrl);
+                oncekiUrl = yeniUrl;
+            }
+        };
+        
+        soket.onclose = () => {
+            console.log("Bağlantı koptu.");
+        };
+
+    </script>
+</body>
+
+</html>
