@@ -34,6 +34,7 @@ CIKIS_ESIGI = 0.40
 
 ALFA = 0.5
 dondurme_noktasi = None
+yumruk_var = False
 cimdik = {"Left": False, "Right": False}
 onceki_zoom_mesafe = None
 
@@ -91,6 +92,7 @@ while True:
     h, w = frame.shape[:2]
     cimdik_durumu = []
 
+    yumruk_var = False
     for idx, handLms in enumerate(sonuc.hand_landmarks):
         points = [(int(point.x * w), int(point.y * h)) for point in handLms]
         hand_label = sonuc.handedness[idx][0].category_name
@@ -121,9 +123,21 @@ while True:
             cv2.circle(frame, points[start], 5, (0, 255, 0), -1)
             cv2.circle(frame, points[end], 5, (0, 255, 0), -1)
 
-        yumruk = math.dist(points[0], points[8]) < math.dist(points[0], points[6])
-    
-    if len(cimdik_durumu) == 1:
+        isaret_kapali = math.dist(points[0], points[8]) < math.dist(points[0], points[6])
+        orta_kapali = math.dist(points[0], points[12]) < math.dist(points[0], points[10])
+        yuzuk_kapali = math.dist(points[0], points[16]) < math.dist(points[0], points[14])
+
+        if isaret_kapali and orta_kapali and yuzuk_kapali:
+            yumruk_var = True
+            cv2.putText(frame, "YUMRUK", (points[0][0], points[0][1] - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+
+    if yumruk_var:
+        onceki_zoom_mesafe = None
+        if dondurme_noktasi is not None:
+            broadcast(sunucu.connections, json.dumps({"tur":"birak"}))
+            dondurme_noktasi = None
+        broadcast(sunucu.connections, json.dumps({"tur":"duraklat"}))
+    elif len(cimdik_durumu) == 1:
         onceki_zoom_mesafe = None
         x, y = cimdik_durumu[0]
         if dondurme_noktasi is None:
