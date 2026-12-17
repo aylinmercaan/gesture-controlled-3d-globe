@@ -122,6 +122,15 @@
                     }
                     zoomYap(veri.delta);
                 }
+                else if (veri.tur === "duraklat") {
+                    kure.controls().autoRotate = false;
+                    if (savurmaID !== null) {
+                        cancelAnimationFrame(savurmaID);
+                        savurmaID = null;
+                    }
+                    hizX = 0;
+                    hizY = 0;
+                }
             }
             else {
                 const yeniUrl = URL.createObjectURL(olay.data);
@@ -135,6 +144,18 @@
             console.log("Bağlantı koptu.");
         };
 
+
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "r" || e.key === "R") {
+                kure.controls().autoRotate = false;
+                if (savurmaID !== null) {
+                    cancelAnimationFrame(savurmaID);
+                    savurmaID = null;
+                }
+                kure.pointOfView({ lat: 39, lng: 35, altitude: 2.5}, 1500);
+            }
+        });
+        
     </script>
 </body>
 
