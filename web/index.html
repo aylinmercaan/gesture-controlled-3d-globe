@@ -7,14 +7,20 @@
         body {
             margin: 0;
             overflow: hidden;
+            background: #000;
+
         }
         #kamera {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            object-fit:cover;
+            position: fixed;
+            top: 16px;
+            left: 10px;
+            width: 1000px;
+            height: 860px;
+            object-fit: cover;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            z-index: 15;
         }
         #kure {
             position: absolute;
@@ -65,7 +71,7 @@
         kure
         .globeImageUrl(url + "earth-blue-marble.jpg")
         .bumpImageUrl(url + "earth-topology.png")
-        .backgroundColor("rgba(0, 0, 0, 0)")
+        .backgroundImageUrl(url + "night-sky.png")
         .showAtmosphere(true)
         
         kure.controls().autoRotate = true;
