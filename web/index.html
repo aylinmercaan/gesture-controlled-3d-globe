@@ -21,11 +21,24 @@
             top: 0;
             left: 0;
         }
+        #imlec {
+            position: fixed;
+            width: 22px;
+            height: 22px;
+            border: 3px solid #00ffff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            display: none;
+            z-index: 20;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.8);
+        }
     </style>
 </head>
 <body>
     <img id="kamera">
     <div id="kure"></div>
+    <div id="imlec"></div>
     <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46"></script>
     <script>
         const kameraImg = document.getElementById("kamera");
@@ -38,6 +51,12 @@
         const MAX_ALTITUDE = 4.5;
         let hizX = 0, hizY = 0;
         let savurmaID = null;
+
+        const imlecEl = document.getElementById("imlec");
+        let hedeflenenSehir = null;
+        let beklemeBaslangic = null;
+        const BEKLEME_MS = 1000;
+        const YAKINLIK_PX = 45;
 
         const soket = new WebSocket("ws://localhost:8765")
         const url = "https://cdn.jsdelivr.net/npm/three-globe@2.45/example/img/"
@@ -53,6 +72,29 @@
         kure.controls().autoRotateSpeed = 0.5;
         kure.pointOfView({lat:39, lng:35, altitude: 2.5}, 2000);
         kure.onZoom(({lat, lng, altitude}) => {console.log("Altitude:",altitude.toFixed(2));});
+
+        const sehirler = [
+            {"ad":"İstanbul", lat: 41.0082, lng: 28.9784, altitude: 0.45},
+            {"ad":"Ankara", lat: 39.9334, lng: 32.8597, altitude: 0.45},
+            {"ad":"İzmir", lat: 38.4237, lng: 27.1428, altitude: 0.45},
+            {"ad":"Manisa", lat: 38.6191, lng: 27.4289, altitude: 0.45},
+            {"ad":"Antalya", lat: 36.8969, lng: 30.7133, altitude: 0.45},
+            {"ad":"Trabzon", lat: 41.0027, lng: 39.7168, altitude: 0.45},
+        ];
+        
+        kure
+        .labelsData(sehirler)
+        .labelLat(d => d.lat)
+        .labelLng(d => d.lng)
+        .labelText(d => d.ad)
+        .labelSize(1.1)
+        .labelDotRadius(0.35)
+        .labelColor(() => "rgba(255, 215, 0, 0.95)")
+        .labelResolution(2)
+        .onLabelClick(d => {
+            kure.controls().autoRotate = false;
+            kure.pointOfView({lat: d.lat, lng: d.lng, altitude: d.altitude}, 1500);
+        })
 
         function dondur(dx, dy) {
             const pov = kure.pointOfView();
@@ -85,6 +127,48 @@
             }
             dondur(hizX, hizY);
             savurmaID = requestAnimationFrame(savur);
+        }
+
+        function sehirKontrol(ekranX, ekranY) {
+            let enYakin = null;
+            let enKucukMesafe = YAKINLIK_PX;
+
+            for (const s of sehirler) {
+                const ko = kure.getScreenCoords(s.lat, s.lng, 0);
+                if (!ko) continue;
+                const mesafe = Math.hypot(ko.x - ekranX, ko.y - ekranY);
+                if (mesafe < enKucukMesafe) {
+                    enKucukMesafe = mesafe;
+                    enYakin = s;
+                }
+            }
+
+            if (enYakin) {
+                if (hedeflenenSehir !== enYakin.ad) {
+                    hedeflenenSehir = enYakin.ad;
+                    beklemeBaslangic = performance.now();
+                    imlecEl.style.borderColor = "#ffd700";
+                } else if (performance.now() - beklemeBaslangic >= BEKLEME_MS) {
+                    kure.controls().autoRotate = false;
+                    if (savurmaID !== null) {
+                        cancelAnimationFrame(savurmaID);
+                        savurmaID = null;
+                    }
+                    kure.pointOfView({
+                        lat: enYakin.lat,
+                        lng: enYakin.lng,
+                        altitude: enYakin.altitude
+                    }, 1500);
+
+                    hedeflenenSehir = null;
+                    beklemeBaslangic = null;
+                    imlecEl.style.borderColor = "#00ff88";
+                }
+            } else {
+                hedeflenenSehir = null;
+                beklemeBaslangic = null;
+                imlecEl.style.borderColor = "#00ffff"
+            }
         }
 
 
@@ -130,6 +214,14 @@
                     }
                     hizX = 0;
                     hizY = 0;
+                }
+                else if (veri.tur === "imlec") {
+                    const x = veri.x * window.innerWidth;
+                    const y = veri.y * window.innerHeight;
+                    imlecEl.style.display = "block";
+                    imlecEl.style.left = x + "px";
+                    imlecEl.style.top = y + "px";
+                    sehirKontrol(x, y);
                 }
             }
             else {

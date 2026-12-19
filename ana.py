@@ -99,6 +99,7 @@ while True:
 
     yumruk_var = False
     like_var = False
+    imlec_konum = None
     for idx, handLms in enumerate(sonuc.hand_landmarks):
         points = [(int(point.x * w), int(point.y * h)) for point in handLms]
         hand_label = sonuc.handedness[idx][0].category_name
@@ -133,6 +134,12 @@ while True:
         orta_kapali = math.dist(points[0], points[12]) < math.dist(points[0], points[10])
         yuzuk_kapali = math.dist(points[0], points[16]) < math.dist(points[0], points[14])
         serce_kapali = math.dist(points[0], points[20]) < math.dist(points[0], points[18])
+        isaret_acik = not isaret_kapali
+
+        if isaret_acik and orta_kapali and yuzuk_kapali and serce_kapali:
+            imlec_konum = (handLms[8].x, handLms[8].y)
+            cv2.circle(frame, points[8], 10, (255, 255, 0), 2)
+            cv2.putText(frame, "ONE", (points[0][0], points[0][1] - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 0), 2)
         
         el_boyu = math.dist(points[0], points[9])
         basparmak_uzakligi = math.dist(points[4], points[5])
@@ -220,6 +227,19 @@ while True:
                 "delta": delta
             })
             broadcast(sunucu.connections, mesaj)
+    elif imlec_konum is not None:
+        like_baslangic = None
+        like_tetiklendi = False
+        onceki_zoom_mesafe = None
+        if dondurme_noktasi is not None:
+            broadcast(sunucu.connections, json.dumps({"tur":"birak"}))
+            dondurme_noktasi = None
+
+        broadcast(sunucu.connections, json.dumps({
+            "tur":"imlec",
+            "x": imlec_konum[0],
+            "y": imlec_konum[1]
+        }))
     else:
         onceki_zoom_mesafe = None
         if dondurme_noktasi is not None:
