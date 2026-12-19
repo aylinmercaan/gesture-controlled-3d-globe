@@ -133,12 +133,22 @@ while True:
         orta_kapali = math.dist(points[0], points[12]) < math.dist(points[0], points[10])
         yuzuk_kapali = math.dist(points[0], points[16]) < math.dist(points[0], points[14])
         serce_kapali = math.dist(points[0], points[20]) < math.dist(points[0], points[18])
-        basparmak_yukari = (points[4][1] < points[3][1]) and (points[4][1] < points[5][1] - 20)
+        
+        el_boyu = math.dist(points[0], points[9])
+        basparmak_uzakligi = math.dist(points[4], points[5])
+
+        basparmak_yukari = (
+            (points[4][1] < points[3][1])
+            and points[4][1] < points[5][1]
+            and (basparmak_uzakligi / el_boyu) > 0.6
+        )
 
         if isaret_kapali and orta_kapali and yuzuk_kapali and serce_kapali and basparmak_yukari:
             like_var = True
-            yumruk_var = False
             cv2.putText(frame, "LIKE", (points[0][0], points[0][1] - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
+        elif isaret_kapali and orta_kapali and yuzuk_kapali:
+            yumruk_var = True
+            cv2.putText(frame, "YUMRUK", (points[0][0], points[0][1] - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
 
     simdi_zaman = time.perf_counter()
     
