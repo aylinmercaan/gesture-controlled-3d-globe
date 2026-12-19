@@ -39,10 +39,46 @@
             z-index: 20;
             box-shadow: 0 0 10px rgba(0, 255, 255, 0.8);
         }
+        #mod-rozeti {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 60px 100px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1.5px solid rgba(155, 255, 255, 0.2);
+            color: #e2e8f0;
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 50px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 15;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+            transition: border-color 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+        }
+        #mod-nokta {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #94a3b8;
+            box-shadow: 0 0 8px #94a3b8;
+            flex-shrink: 0;
+            transition: background 0.15s ease, box-shadow 0.15 ease;
+        }
     </style>
 </head>
 <body>
     <img id="kamera">
+    <div id="mod-rozeti">
+        <span id="mod-nokta"></span>
+        <span id="mod-yazi">BOŞTA</span>
+    </div>
     <div id="kure"></div>
     <div id="imlec"></div>
     <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46"></script>
@@ -63,6 +99,19 @@
         let beklemeBaslangic = null;
         const BEKLEME_MS = 1000;
         const YAKINLIK_PX = 45;
+
+        const modRozeti = document.getElementById("mod-rozeti");
+        const modNokta = document.getElementById("mod-nokta");
+        const modYazi = document.getElementById("mod-yazi");
+
+        const MOD_STILLERI = {
+            bosta: {yazi: "BOŞTA" , renk: "#94a3b8"},
+            dondur: {yazi: "DÖNDÜR" , renk: "#38bdf8"},
+            zoom: {yazi: "ZOOMLA" , renk: "a78bfa"},
+            duraklat: {yazi: "DURAKLAT" , renk: "facc15"},
+            imlec: {yazi: "SEÇİM" , renk: "22d3ee"},
+            bakis: {yazi: "UÇUŞ/SIFIRLA" , renk: "4ade80"},
+        };
 
         const soket = new WebSocket("ws://localhost:8765")
         const url = "https://cdn.jsdelivr.net/npm/three-globe@2.45/example/img/"
@@ -177,6 +226,14 @@
             }
         }
 
+        function modGuncelle(anahtar) {
+            const stil = MOD_STILLERI[anahtar] || MOD_STILLERI.bosta;
+            modYazi.textContent = stil.yazi;
+            modNokta.style.background = stil.renk;
+            modNokta.style.boxShadow = '0 0 10px ${stil.renk}';
+            modRozeti.style.borderColor = stil.renk;
+        }
+
 
         soket.onopen = () => {
             console.log("Bağlandı.");
@@ -189,6 +246,7 @@
                     kure.controls().autoRotate = false;
                     kure.pointOfView({lat: veri.lat, lng:veri.lng, altitude:veri.altitude},1500);
                     console.log("Şehir: ", veri.ad);
+                    modGuncelle("bakis");
                 }
                 else if (veri.tur === "dondur") {
                     console.log("dx: ", veri.dx.toFixed(4), "dy: ", veri.dy.toFixed(4), "lat: ", kure.pointOfView().lat.toFixed(1))
@@ -200,10 +258,12 @@
                     kure.controls().autoRotate = false;
                     hizX = 0.5 * (veri.dx/3) + 0.5 * hizX;
                     hizY = 0.5 * (veri.dy/3) + 0.5 * hizY;
+                    modGuncelle("dondur");
                 }
                 else if (veri.tur === "birak") {
                     console.log("Döndürme bırakıldı.");
                     savurmaID = requestAnimationFrame(savur)
+                    modGuncelle("bosta");
                 }
                 else if (veri.tur === "zoom") {
                     if (savurmaID !== null) {
@@ -211,6 +271,7 @@
                         savurmaID = null;
                     }
                     zoomYap(veri.delta);
+                    modGuncelle("zoom");
                 }
                 else if (veri.tur === "duraklat") {
                     kure.controls().autoRotate = false;
@@ -220,6 +281,7 @@
                     }
                     hizX = 0;
                     hizY = 0;
+                    modGuncelle("duraklat");
                 }
                 else if (veri.tur === "imlec") {
                     const x = veri.x * window.innerWidth;
@@ -228,6 +290,7 @@
                     imlecEl.style.left = x + "px";
                     imlecEl.style.top = y + "px";
                     sehirKontrol(x, y);
+                    modGuncelle("imlec");
                 }
             }
             else {
