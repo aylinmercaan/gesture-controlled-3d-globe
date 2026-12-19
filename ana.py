@@ -35,6 +35,11 @@ CIKIS_ESIGI = 0.40
 ALFA = 0.5
 dondurme_noktasi = None
 yumruk_var = False
+like_baslangic = None
+like_tetiklendi = False
+son_sifirlama = 0.0
+SIFIRLAMA_SURESI = 1.0
+SIFIRLAMA_BEKLEME = 2.0
 cimdik = {"Left": False, "Right": False}
 onceki_zoom_mesafe = None
 
@@ -93,6 +98,7 @@ while True:
     cimdik_durumu = []
 
     yumruk_var = False
+    like_var = False
     for idx, handLms in enumerate(sonuc.hand_landmarks):
         points = [(int(point.x * w), int(point.y * h)) for point in handLms]
         hand_label = sonuc.handedness[idx][0].category_name
@@ -126,18 +132,46 @@ while True:
         isaret_kapali = math.dist(points[0], points[8]) < math.dist(points[0], points[6])
         orta_kapali = math.dist(points[0], points[12]) < math.dist(points[0], points[10])
         yuzuk_kapali = math.dist(points[0], points[16]) < math.dist(points[0], points[14])
+        serce_kapali = math.dist(points[0], points[20]) < math.dist(points[0], points[18])
+        basparmak_yukari = (points[4][1] < points[3][1]) and (points[4][1] < points[5][1] - 20)
 
-        if isaret_kapali and orta_kapali and yuzuk_kapali:
-            yumruk_var = True
-            cv2.putText(frame, "YUMRUK", (points[0][0], points[0][1] - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+        if isaret_kapali and orta_kapali and yuzuk_kapali and serce_kapali and basparmak_yukari:
+            like_var = True
+            yumruk_var = False
+            cv2.putText(frame, "LIKE", (points[0][0], points[0][1] - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
 
-    if yumruk_var:
+    simdi_zaman = time.perf_counter()
+    
+    if like_var:
+        onceki_zoom_mesafe = None
+        if dondurme_noktasi is not None:
+            broadcast(sunucu.connections, json.dumps({"tur":"birak"}))
+            dondurme_noktasi = None
+        if like_baslangic is None:
+            like_baslangic = simdi_zaman
+        
+        tutma_suresi = simdi_zaman - like_baslangic
+        if (tutma_suresi >= SIFIRLAMA_SURESI and not like_tetiklendi and (simdi_zaman - son_sifirlama) >= SIFIRLAMA_BEKLEME):
+            broadcast(sunucu.connections, json.dumps({
+                "tur":"bakis",
+                "ad":"Turkiye",
+                "lat": 39.0,
+                "lng": 35.0,
+                "altitude": 2.5
+            }))
+            like_tetiklendi = True
+            son_sifirlama = simdi_zaman
+    elif yumruk_var:
+        like_baslangic = None
+        like_tetiklendi = False
         onceki_zoom_mesafe = None
         if dondurme_noktasi is not None:
             broadcast(sunucu.connections, json.dumps({"tur":"birak"}))
             dondurme_noktasi = None
         broadcast(sunucu.connections, json.dumps({"tur":"duraklat"}))
     elif len(cimdik_durumu) == 1:
+        like_baslangic = None
+        like_tetiklendi = False
         onceki_zoom_mesafe = None
         x, y = cimdik_durumu[0]
         if dondurme_noktasi is None:
@@ -155,11 +189,15 @@ while True:
             })
             broadcast(sunucu.connections, mesaj)
     elif len(cimdik_durumu) == 2:
+        like_baslangic = None
+        like_tetiklendi = False
         if dondurme_noktasi is not None:
             broadcast(sunucu.connections, json.dumps({"tur":"birak"}))
             dondurme_noktasi = None
+        
         p1, p2 = cimdik_durumu[0], cimdik_durumu[1]
         mesafe = math.dist(p1, p2)
+        
         if onceki_zoom_mesafe is None:
             onceki_zoom_mesafe = mesafe
         else:
